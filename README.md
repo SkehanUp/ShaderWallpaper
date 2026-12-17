@@ -50,7 +50,14 @@ float4 mainImage(float2 fragCoord, constant Uniforms &u) {
 
 `<metal_stdlib>` is already included with `using namespace metal`. Compiler errors report your file's own line numbers.
 
-Examples are copied into the folder on first launch: `Plasma`, `Waves`, `CursorGlow`.
+## Included shaders
+
+Copied into the folder the first time they ship; ones you delete or edit are never restored or overwritten.
+
+- Original: Aurora, Warp Speed, Lava Lamp, Neon Voronoi, Tunnel, Julia, Synthwave, Digital Rain, Domain Warp, Water Ripples (follows the cursor), Kaleidoscope, Soft Gradient, Plasma, Waves, CursorGlow
+- Ported from [xxidbr9/mac-os-shader-wallpaper](https://github.com/xxidbr9/mac-os-shader-wallpaper) (MIT): Balatro, Tiles, Marbles, Black Hole, Heavenly, Multi Box, Neon Tunnel Run
+
+Raymarched ones (Heavenly, Multi Box, Neon Tunnel Run) are GPU-heavy on large displays. Lower **Resolution** or **Frame Rate** in the menu, or pick a light one like Soft Gradient, Tunnel or Julia.
 
 ## How it works
 
@@ -63,7 +70,7 @@ One borderless window per screen at the desktop window level, above the system w
 
 ## Credits
 
-Inspired by [xxidbr9/mac-os-shader-wallpaper](https://github.com/xxidbr9/mac-os-shader-wallpaper).
+Inspired by [xxidbr9/mac-os-shader-wallpaper](https://github.com/xxidbr9/mac-os-shader-wallpaper), whose shaders I ported (MIT). Balatro's effect is by [localthunk](https://www.playbalatro.com).
 
 ## License
 

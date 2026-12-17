@@ -26,17 +26,26 @@ enum ShaderStore {
         return Bundle.module.url(forResource: "Shaders", withExtension: nil)
     }
 
-    /// Copies the bundled examples on first launch only, so deleted examples stay deleted.
+    private static let seededKey = "seededShaders"
+
+    /// Copies each bundled example once. New examples in an app update appear automatically,
+    /// while ones you deleted or edited are never restored or overwritten.
     static func seedIfNeeded() {
         let fm = FileManager.default
-        guard !fm.fileExists(atPath: directory.path),
-              let bundled = bundledShaders,
+        guard let bundled = bundledShaders,
               let files = try? fm.contentsOfDirectory(at: bundled, includingPropertiesForKeys: nil)
         else { return }
         try? fm.createDirectory(at: directory, withIntermediateDirectories: true)
-        for file in files where file.pathExtension == "metal" {
-            try? fm.copyItem(at: file, to: directory.appendingPathComponent(file.lastPathComponent))
+
+        var seeded = Set(UserDefaults.standard.stringArray(forKey: seededKey) ?? [])
+        for file in files where file.pathExtension == "metal" && !seeded.contains(file.lastPathComponent) {
+            let destination = directory.appendingPathComponent(file.lastPathComponent)
+            if !fm.fileExists(atPath: destination.path) {
+                try? fm.copyItem(at: file, to: destination)
+            }
+            seeded.insert(file.lastPathComponent)
         }
+        UserDefaults.standard.set(Array(seeded), forKey: seededKey)
     }
 
     static func list() -> [ShaderFile] {
