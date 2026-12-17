@@ -1,4 +1,5 @@
-// Three parallax layers of oversized SumUp marks drifting over a blue gradient.
+// Three parallax layers of oversized SumUp marks drifting over a blue gradient. All layers rest on the exact
+// logo together, then spin and slide their cutouts in a rippling burst and glide back.
 
 float sdRoundBox(float2 p, float2 b, float r) {
     float2 q = abs(p) - b + r;
@@ -18,16 +19,26 @@ float sdMark(float2 p, float slide) {
     return max(sdRoundBox(p, float2(1.0), 0.376), -min(h1, h2));
 }
 
-// 0 (the exact logo) for 55% of each cycle, eases up to 1 and back down in the rest.
-float excursion(float phase) {
-    float k = fract(phase);
-    return smoothstep(0.0, 0.15, k) * smoothstep(0.45, 0.3, k);
+float2x2 rot(float a) { float s = sin(a), c = cos(a); return float2x2(c, -s, s, c); }
+
+// One motion cycle per unit of u: (cutout slide, spin angle, scale, progress f).
+// f eases 0 -> 1 with an 8% pause at each end and a slow glide in and out, so the middle races by.
+// At f = 0 and f = 1 the pose is exactly the logo (slide 0, angle a multiple of 2 pi, scale 1).
+float4 pose(float u) {
+    float n = floor(u);
+    float x = clamp((fract(u) - 0.08) / 0.84, 0.0, 1.0);
+    float f = x * x * x * (x * (6.0 * x - 15.0) + 10.0);
+    float e = sin(3.14159265 * f);
+    float dir = fmod(n, 2.0) < 1.0 ? 1.0 : -1.0;
+    float slide = e * (0.35 + 0.35 * sin(12.5663706 * f));
+    return float4(slide, dir * 6.2831853 * f, 1.0 + 0.12 * sin(12.5663706 * f), f);
 }
 
 float4 mainImage(float2 fragCoord, constant Uniforms &u) {
     const float3 blue = float3(0.188, 0.388, 0.914);
     const float3 deep = float3(0.055, 0.12, 0.42);
     const float3 cream = float3(0.961, 0.957, 0.929);
+    const float3 pink = float3(1.0, 0.38, 0.95);
 
     float2 res = u.resolution;
     float2 p = (fragCoord - 0.5 * res) / res.y * 2.0;
@@ -45,12 +56,16 @@ float4 mainImage(float2 fragCoord, constant Uniforms &u) {
         float cell = 1.9 - 0.55 * fl;
         float2 drift = float2(0.045, 0.03) * (1.0 + fl * 0.8) * t + m * (0.05 + 0.06 * fl);
         float2 g = (p + drift + fl * 0.37) / cell;
-        float2 f = (fract(g) - 0.5) * 2.0 / 0.72;
-        float slide = 0.3 * excursion(t / 10.0 + fl * 0.31 + floor(g.x) * 0.13 + floor(g.y) * 0.21);
-        float d = sdMark(f, slide) * cell * 0.36;
+        float2 id = floor(g);
+        // Layers and neighbours are only slightly out of step, so the logo appears together.
+        float4 ps = pose(t / 7.0 + fl * 0.03 + id.x * 0.012 + id.y * 0.02);
+        float activity = sin(3.14159265 * ps.w);
+        float2 f = rot(ps.y) * ((fract(g) - 0.5) * 2.0) / (0.62 * ps.z);
+        float d = sdMark(f, ps.x) * cell * 0.31 * ps.z;
         float body = 1.0 - smoothstep(-aa, aa, d);
-        float alpha = 0.14 + 0.09 * fl;
-        col = mix(col, cream, body * alpha);
+        float alpha = 0.14 + 0.09 * fl + 0.12 * activity;
+        float3 tint = mix(cream, pink, 0.5 * activity * (1.0 - 0.3 * fl));
+        col = mix(col, tint, body * alpha);
         col += cream * 0.03 * smoothstep(aa * 2.0, 0.0, abs(d)) * (fl + 1.0);   // crisp edge
     }
     return float4(col, 1.0);

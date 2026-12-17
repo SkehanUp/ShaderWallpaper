@@ -1,4 +1,5 @@
 // Tap to pay: the SumUp mark in the centre sending out contactless-style pulses in brand colours.
+// It rests as the exact logo, then every ~6 s glides out into a spin with sliding cutouts and settles back.
 
 float sdRoundBox(float2 p, float2 b, float r) {
     float2 q = abs(p) - b + r;
@@ -16,6 +17,21 @@ float sdMark(float2 p, float slide) {
     float h1 = sdHalfDisk(p, -c - slide * along, float2(0.70710678, -0.70710678));
     float h2 = sdHalfDisk(p, c + slide * along, float2(-0.70710678, 0.70710678));
     return max(sdRoundBox(p, float2(1.0), 0.376), -min(h1, h2));
+}
+
+float2x2 rot(float a) { float s = sin(a), c = cos(a); return float2x2(c, -s, s, c); }
+
+// One motion cycle per unit of u: (cutout slide, spin angle, scale, progress f).
+// f eases 0 -> 1 with an 8% pause at each end and a slow glide in and out, so the middle races by.
+// At f = 0 and f = 1 the pose is exactly the logo (slide 0, angle a multiple of 2 pi, scale 1).
+float4 pose(float u) {
+    float n = floor(u);
+    float x = clamp((fract(u) - 0.08) / 0.84, 0.0, 1.0);
+    float f = x * x * x * (x * (6.0 * x - 15.0) + 10.0);
+    float e = sin(3.14159265 * f);
+    float dir = fmod(n, 2.0) < 1.0 ? 1.0 : -1.0;
+    float slide = e * (0.35 + 0.35 * sin(12.5663706 * f));
+    return float4(slide, dir * 6.2831853 * f, 1.0 + 0.12 * sin(12.5663706 * f), f);
 }
 
 float4 mainImage(float2 fragCoord, constant Uniforms &u) {
@@ -49,12 +65,14 @@ float4 mainImage(float2 fragCoord, constant Uniforms &u) {
         col += tint * (ring + glow) * fade;
     }
 
-    // Central mark; breathes in time with the pulses.
+    // Central mark: exact logo at rest, a small pump on each pulse, and a wild burst once per 6.4 s.
     float beat = pow(0.5 + 0.5 * cos(t * 6.2831853 / period), 6.0);
-    // Exact logo at rest; the cutouts nudge apart a little on each pulse.
-    float size = 0.24 * (1.0 + 0.04 * beat);
-    float d = sdMark((p - centre) / size, 0.12 * beat) * size;
-    col += blue * 0.5 * exp(-max(d, 0.0) * 10.0) * (0.4 + beat);
+    float4 ps = pose(t / (period * 4.0));
+    float activity = sin(3.14159265 * ps.w);
+    float size = 0.24 * ps.z * (1.0 + 0.04 * beat);
+    float2 q = rot(ps.y) * (p - centre) / size;
+    float d = sdMark(q, ps.x + 0.06 * beat) * size;
+    col += mix(blue, pink, activity) * 0.5 * exp(-max(d, 0.0) * 10.0) * (0.4 + beat + activity);
     col = mix(col, cream, 1.0 - smoothstep(-aa, aa, d));
     return float4(col, 1.0);
 }

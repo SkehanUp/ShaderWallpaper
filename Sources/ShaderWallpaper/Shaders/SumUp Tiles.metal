@@ -1,4 +1,6 @@
-// A scrolling grid of SumUp logomarks. A highlight wave sweeps the grid and tiles near the cursor light up.
+// A scrolling grid of SumUp logomarks. The whole wall pauses on the exact logo (cream), then every tile spins,
+// slides its cutouts and flashes into brand colours in a rippling burst before gliding back. Tiles near the
+// cursor are kicked into the burst early.
 
 float sdRoundBox(float2 p, float2 b, float r) {
     float2 q = abs(p) - b + r;
@@ -18,10 +20,19 @@ float sdMark(float2 p, float slide) {
     return max(sdRoundBox(p, float2(1.0), 0.376), -min(h1, h2));
 }
 
-// 0 (the exact logo) for 55% of each cycle, eases up to 1 and back down in the rest.
-float excursion(float phase) {
-    float k = fract(phase);
-    return smoothstep(0.0, 0.15, k) * smoothstep(0.45, 0.3, k);
+float2x2 rot(float a) { float s = sin(a), c = cos(a); return float2x2(c, -s, s, c); }
+
+// One motion cycle per unit of u: (cutout slide, spin angle, scale, progress f).
+// f eases 0 -> 1 with an 8% pause at each end and a slow glide in and out, so the middle races by.
+// At f = 0 and f = 1 the pose is exactly the logo (slide 0, angle a multiple of 2 pi, scale 1).
+float4 pose(float u) {
+    float n = floor(u);
+    float x = clamp((fract(u) - 0.08) / 0.84, 0.0, 1.0);
+    float f = x * x * x * (x * (6.0 * x - 15.0) + 10.0);
+    float e = sin(3.14159265 * f);
+    float dir = fmod(n, 2.0) < 1.0 ? 1.0 : -1.0;
+    float slide = e * (0.35 + 0.35 * sin(12.5663706 * f));
+    return float4(slide, dir * 6.2831853 * f, 1.0 + 0.12 * sin(12.5663706 * f), f);
 }
 
 float hash21(float2 p) {
@@ -32,8 +43,7 @@ float hash21(float2 p) {
 
 float4 mainImage(float2 fragCoord, constant Uniforms &u) {
     const float3 ink = float3(0.118, 0.110, 0.110);
-    const float3 tile = float3(0.34, 0.33, 0.32);
-    const float3 cream = float3(0.961, 0.957, 0.929);
+    const float3 cream = float3(0.90, 0.89, 0.86);
     float3 accents[4] = {
         float3(0.188, 0.388, 0.914), float3(1.0, 0.38, 0.95),
         float3(0.984, 0.533, 0.016), float3(0.161, 0.741, 0.243)
@@ -49,26 +59,28 @@ float4 mainImage(float2 fragCoord, constant Uniforms &u) {
     float2 g = (p + scroll) / cell;
     float2 id = floor(g);
     float2 centre = (id + 0.5) * cell - scroll;
-    float2 q = (fract(g) - 0.5) * 2.0 / 0.78;      // tile fills 78% of its cell
+    float2 f = (fract(g) - 0.5) * 2.0;                 // -1..1 inside the cell
 
-    // Highlight: a diagonal band sweeping across the grid, plus the cursor.
-    float band = fract((id.x + id.y) * 0.06 - t * 0.05);
-    float wave = smoothstep(0.0, 0.04, band) * smoothstep(0.16, 0.04, band);
+    float h = hash21(id);
     float near = exp(-length(centre - mouse) * 3.2);
-    float lit = clamp(wave + near, 0.0, 1.0);
 
-    // Each tile is the exact logo most of the time; its cutouts drift out briefly, staggered across the grid.
-    float slide = 0.3 * max(excursion(t / 9.0 + id.x * 0.045 + id.y * 0.07), near);
-    float d = sdMark(q, slide) * 0.39;
+    // Nearly in step across the grid (a slight ripple) so most tiles are the logo at the same time.
+    float4 ps = pose(t / 6.5 + (id.x + id.y) * 0.012 + h * 0.015);
+    float kick = smoothstep(0.15, 0.7, near);
+    float slide = max(ps.x, 0.6 * kick);
+    float scale = ps.z + 0.1 * kick;
+    float activity = max(sin(3.14159265 * ps.w), kick);
+
+    float2 q = rot(ps.y + 3.0 * kick * sin(t * 4.0)) * f / (0.78 * scale);
+    float d = sdMark(q, slide) * 0.78 * scale * cell * 0.5;
     float aa = 2.0 / res.y;
     float body = 1.0 - smoothstep(-aa, aa, d);
 
-    float h = hash21(id);
     float3 accent = accents[int(h * 4.0) & 3];
-    float3 fill = mix(tile, mix(cream, accent, step(0.55, h)), lit);
+    float3 fill = mix(cream, accent, smoothstep(0.0, 0.5, activity));
 
-    float3 col = ink * (1.0 - 0.2 * dot(p, p) * 0.3);
-    col += accent * 0.12 * lit * exp(-max(d, 0.0) * 12.0);
+    float3 col = ink * (1.0 - 0.06 * dot(p, p));
+    col += accent * 0.22 * activity * exp(-max(d, 0.0) * 14.0);
     col = mix(col, fill, body);
     return float4(col, 1.0);
 }
