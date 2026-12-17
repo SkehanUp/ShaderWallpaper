@@ -1,6 +1,16 @@
 import AppKit
 import MetalKit
 
+extension NSScreen {
+    /// Stable across reboots and re-plugging, unlike the screen's index or frame.
+    var displayUUID: String {
+        let number = deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber
+        let id = CGDirectDisplayID(number?.uint32Value ?? 0)
+        guard let uuid = CGDisplayCreateUUIDFromDisplayID(id)?.takeRetainedValue() else { return "display-\(id)" }
+        return CFUUIDCreateString(nil, uuid) as String
+    }
+}
+
 final class WallpaperWindow: NSWindow {
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
@@ -24,9 +34,14 @@ final class WallpaperSurface {
     let window: WallpaperWindow
     let view: WallpaperView
     let renderer: Renderer
+    let displayUUID: String
+    let displayName: String
+    var shaderName: String?
     private var occlusionObserver: NSObjectProtocol?
 
     init?(screen: NSScreen, device: MTLDevice, renderScale: CGFloat, fps: Int) {
+        displayUUID = screen.displayUUID
+        displayName = screen.localizedName
         window = WallpaperWindow(
             contentRect: CGRect(origin: .zero, size: screen.frame.size),
             styleMask: .borderless,
