@@ -54,10 +54,20 @@ float4 mainImage(float2 fragCoord, constant Uniforms &u) {
 
 Copied into the folder the first time they ship; ones you delete or edit are never restored or overwritten.
 
-- Original: Aurora, Warp Speed, Lava Lamp, Neon Voronoi, Tunnel, Julia, Synthwave, Digital Rain, Domain Warp, Water Ripples (follows the cursor), Kaleidoscope, Soft Gradient, Plasma, Waves, CursorGlow
-- Ported from [xxidbr9/mac-os-shader-wallpaper](https://github.com/xxidbr9/mac-os-shader-wallpaper) (MIT): Balatro, Tiles, Marbles, Black Hole, Heavenly, Multi Box, Neon Tunnel Run
+The menu groups them:
 
-Raymarched ones (Heavenly, Multi Box, Neon Tunnel Run) are GPU-heavy on large displays. Lower **Resolution** or **Frame Rate** in the menu, or pick a light one like Soft Gradient, Tunnel or Julia.
+- **SumUp**: Logomark, Orbit, Tiles, Mosaic, Pulse, Mark Drift. Built from the official logomark geometry (rounded square minus two half-disks) and the SumUp brand palette. They hold the exact logo most of the time and only briefly move away from it. Tiles, Pulse, Orbit and Logomark react to the cursor.
+- **Space & Nature**: Aurora, Warp Speed, Black Hole, Heavenly, Waves, Fireflies
+- **Tunnels & 3D**: Tunnel, Neon Tunnel Run, Multi Box, Synthwave, Digital Rain
+- **Patterns & Fractals**: Julia, Kaleidoscope, Domain Warp, Marbles, Tiles, Neon Voronoi, Balatro, Hex Pulse, Topography
+- **Fluid & Glow**: Lava Lamp, Plasma, Soft Gradient, Water Ripples, CursorGlow, Metaballs
+- **Custom**: your own shaders
+
+Put your own shader in a group with a header comment in its first lines, e.g. `// group: SumUp`; a new group name creates a new submenu.
+
+Ported from [xxidbr9/mac-os-shader-wallpaper](https://github.com/xxidbr9/mac-os-shader-wallpaper) (MIT): Balatro, Tiles, Marbles, Black Hole, Heavenly, Multi Box, Neon Tunnel Run. The rest are original.
+
+Raymarched ones (Heavenly, Multi Box, Neon Tunnel Run) and Fireflies are GPU-heavy on large displays. Lower **Resolution** or **Frame Rate** in the menu, or pick a light one like Soft Gradient, Tunnel, Julia or any SumUp one.
 
 ## How it works
 

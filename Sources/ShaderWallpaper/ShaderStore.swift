@@ -4,6 +4,8 @@ import Metal
 struct ShaderFile: Equatable {
     let name: String
     let url: URL
+    /// Menu group: a `// group: Name` header comment wins, then the bundled catalog, else "Custom".
+    let group: String
 
     var modified: Date? {
         try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
@@ -52,8 +54,53 @@ enum ShaderStore {
         let urls = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
         return urls
             .filter { $0.pathExtension == "metal" }
-            .map { ShaderFile(name: $0.deletingPathExtension().lastPathComponent, url: $0) }
+            .map { url -> ShaderFile in
+                let name = url.deletingPathExtension().lastPathComponent
+                return ShaderFile(name: name, url: url, group: bundledGroups[name] ?? headerGroup(of: url) ?? customGroup)
+            }
             .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
+
+    static let customGroup = "Custom"
+
+    /// Groups of the bundled shaders, in menu order. Shaders outside it use a `// group:` header or "Custom".
+    private static let bundledGroupOrder: [(name: String, shaders: [String])] = [
+        ("SumUp", ["SumUp Logomark", "SumUp Orbit", "SumUp Tiles", "SumUp Mosaic", "SumUp Pulse", "SumUp Mark Drift"]),
+        ("Space & Nature", ["Aurora", "Warp Speed", "Black Hole", "Heavenly", "Waves", "Fireflies"]),
+        ("Tunnels & 3D", ["Tunnel", "Neon Tunnel Run", "Multi Box", "Synthwave", "Digital Rain"]),
+        ("Patterns & Fractals", ["Julia", "Kaleidoscope", "Domain Warp", "Marbles", "Tiles", "Neon Voronoi", "Balatro", "Hex Pulse", "Topography"]),
+        ("Fluid & Glow", ["Lava Lamp", "Plasma", "Soft Gradient", "Water Ripples", "CursorGlow", "Metaballs"]),
+    ]
+
+    private static let bundledGroups: [String: String] = Dictionary(
+        uniqueKeysWithValues: bundledGroupOrder.flatMap { group in group.shaders.map { ($0, group.name) } }
+    )
+
+    /// `// group: Name` within the first lines of the file.
+    private static func headerGroup(of url: URL) -> String? {
+        guard let handle = try? FileHandle(forReadingFrom: url) else { return nil }
+        defer { try? handle.close() }
+        guard let head = (try? handle.read(upToCount: 512)).flatMap({ String(data: $0, encoding: .utf8) }) else { return nil }
+        for line in head.split(separator: "\n").prefix(5) {
+            let text = line.trimmingCharacters(in: .whitespaces)
+            guard text.lowercased().hasPrefix("// group:") else { continue }
+            let name = text.dropFirst("// group:".count).trimmingCharacters(in: .whitespaces)
+            return name.isEmpty ? nil : name
+        }
+        return nil
+    }
+
+    /// Files bucketed by group: bundled groups in catalog order, other groups alphabetically, "Custom" last.
+    static func grouped(_ files: [ShaderFile]) -> [(name: String, files: [ShaderFile])] {
+        let buckets = Dictionary(grouping: files, by: \.group)
+        let known = bundledGroupOrder.map(\.name)
+        func rank(_ name: String) -> Int {
+            if let index = known.firstIndex(of: name) { return index }
+            return name == customGroup ? known.count + 1 : known.count
+        }
+        return buckets
+            .sorted { (rank($0.key), $0.key) < (rank($1.key), $1.key) }
+            .map { (name: $0.key, files: $0.value) }
     }
 
     /// Writes a starter shader with a unique name and returns it.
@@ -68,7 +115,7 @@ enum ShaderStore {
         }
         let url = directory.appendingPathComponent("\(name).metal")
         try template.write(to: url, atomically: true, encoding: .utf8)
-        return ShaderFile(name: name, url: url)
+        return ShaderFile(name: name, url: url, group: customGroup)
     }
 
     private static let template = """

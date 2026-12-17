@@ -154,13 +154,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         if !errors.isEmpty { menu.addItem(.separator()) }
 
-        // Top-level list applies to every display.
-        for file in files {
-            let item = NSMenuItem(title: file.name, action: #selector(selectShaderForAll(_:)), keyEquivalent: "")
-            item.target = self
-            item.representedObject = file.name
-            item.state = surfaces.allSatisfy { $0.shaderName == file.name } ? .on : .off
-            menu.addItem(item)
+        // Top-level groups apply to every display.
+        let groups = ShaderStore.grouped(files)
+        for group in groups {
+            menu.addItem(groupItem(
+                group.name, group.files,
+                action: #selector(selectShaderForAll(_:)),
+                isSelected: { file in self.surfaces.allSatisfy { $0.shaderName == file.name } },
+                represented: { $0.name }
+            ))
         }
 
         if surfaces.count > 1 {
@@ -168,12 +170,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             for surface in surfaces {
                 let parent = NSMenuItem(title: "\(surface.displayName): \(surface.shaderName ?? "-")", action: nil, keyEquivalent: "")
                 let sub = NSMenu()
-                for file in files {
-                    let item = NSMenuItem(title: file.name, action: #selector(selectShaderForDisplay(_:)), keyEquivalent: "")
-                    item.target = self
-                    item.representedObject = [surface.displayUUID, file.name]
-                    item.state = surface.shaderName == file.name ? .on : .off
-                    sub.addItem(item)
+                for group in groups {
+                    sub.addItem(groupItem(
+                        group.name, group.files,
+                        action: #selector(selectShaderForDisplay(_:)),
+                        isSelected: { surface.shaderName == $0.name },
+                        represented: { [surface.displayUUID, $0.name] }
+                    ))
                 }
                 parent.submenu = sub
                 menu.addItem(parent)
@@ -200,6 +203,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(login)
         menu.addItem(.separator())
         menu.addItem(item("Quit", #selector(quit), key: "q"))
+    }
+
+    /// Submenu for one shader group; the group itself is checked when it holds the selected shader.
+    private func groupItem(
+        _ title: String, _ files: [ShaderFile], action: Selector,
+        isSelected: (ShaderFile) -> Bool, represented: (ShaderFile) -> Any
+    ) -> NSMenuItem {
+        let parent = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+        let sub = NSMenu()
+        for file in files {
+            let entry = NSMenuItem(title: file.name, action: action, keyEquivalent: "")
+            entry.target = self
+            entry.representedObject = represented(file)
+            if isSelected(file) {
+                entry.state = .on
+                parent.state = .on
+            }
+            sub.addItem(entry)
+        }
+        parent.submenu = sub
+        return parent
     }
 
     private func item(_ title: String, _ action: Selector, key: String) -> NSMenuItem {
